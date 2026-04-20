@@ -1,102 +1,68 @@
 # Sistema de Gestión de Inventario
 
-## Integrantes
-- [Nombre Integrante 1]
-- [Nombre Integrante 2]
-- [Nombre Integrante 3]
-
-## Dominio
-Gestión de inventario de productos con control de entradas, salidas y alertas de bajo stock.
-
-## Descripción del problema
-Las empresas necesitan controlar el flujo de mercancía en tiempo real. Este sistema permite registrar productos, gestionar movimientos de inventario y recibir alertas automáticas cuando el stock cae por debajo del mínimo configurado. El backend está desplegado en AWS EC2 con base de datos en RDS MySQL, empaquetado en Docker.
+**Equipo:** [Nombres completos]  
+**Dominio:** Gestión de Inventario  
+**Fecha:** Abril 2026  
 
 ---
 
-## Tablas de base de datos
+## ¿Qué problema resuelve?
 
-| Tabla        | Descripción                                              |
-|--------------|----------------------------------------------------------|
-| `productos`  | Catálogo de productos con stock actual y precio          |
-| `movimientos`| Historial de entradas y salidas de inventario            |
-| `alertas`    | Alertas automáticas generadas por stock bajo             |
-
-### Relaciones
-- `movimientos.producto_id` → `productos.id` (FK)
-- `alertas.producto_id` → `productos.id` (FK)
+Las empresas necesitan controlar el flujo de mercancía en tiempo real. Este sistema permite registrar productos, gestionar movimientos de inventario (entradas y salidas) y recibir alertas automáticas cuando el stock cae por debajo del mínimo configurado. El backend está desplegado en AWS EC2 con base de datos en RDS MySQL, empaquetado en Docker.
 
 ---
 
-## Rutas API
+## Estructura de la Base de Datos
 
-| Método | Ruta           | Descripción                                      |
+| Tabla        | Descripción                                      | Relación                        |
+|--------------|--------------------------------------------------|---------------------------------|
+| `productos`  | Catálogo de productos con stock actual y precio  | Referenciada por movimientos y alertas |
+| `movimientos`| Historial de entradas y salidas de inventario    | FK → productos.id               |
+| `alertas`    | Alertas automáticas generadas por stock bajo     | FK → productos.id               |
+
+---
+
+## Rutas de la API
+
+| Método | Ruta           | Qué hace                                         |
 |--------|----------------|--------------------------------------------------|
-| GET    | `/`            | Interfaz HTML principal                          |
-| GET    | `/productos`   | Lista todos los productos                        |
-| POST   | `/productos`   | Registra un nuevo producto                       |
-| POST   | `/movimientos` | Registra entrada o salida de inventario          |
-| GET    | `/stock`       | Consulta stock actual con estado (OK / BAJO)     |
-| GET    | `/bajo-stock`  | Lista productos con stock por debajo del mínimo  |
+| GET    | `/`            | Interfaz principal HTML                          |
+| POST   | `/productos`   | Registra un nuevo producto en el inventario      |
+| GET    | `/productos`   | Lista todos los productos registrados            |
+| POST   | `/movimientos` | Registra una entrada o salida de inventario      |
+| GET    | `/stock`       | Consulta el stock actual con estado OK/BAJO      |
+| GET    | `/bajo-stock`  | Lista productos por debajo del stock mínimo      |
 
 ---
 
-## Tarea pesada (time.sleep)
+## ¿Cuál es la tarea pesada y por qué bloquea el sistema?
 
-Cuando se registra una **salida** de inventario, el sistema ejecuta `time.sleep(5)` para simular un proceso intensivo (por ejemplo: generación de reportes, cálculo de lotes, notificaciones externas). Esto demuestra el manejo de operaciones de larga duración en el backend.
+La tarea pesada está en la ruta `POST /movimientos` cuando el tipo de movimiento es una **salida**. En ese momento el código ejecuta `time.sleep(5)`, simulando un proceso intensivo como la generación de un reporte de reposición, cálculo de lotes o notificación a proveedores.
+
+El problema es que Flask en modo desarrollo corre con un solo hilo. Cuando un usuario registra una salida, el servidor queda bloqueado durante 5 segundos y cualquier otra petición que llegue en ese tiempo tendrá que esperar. Con múltiples usuarios simultáneos esto se convierte en un cuello de botella, ya que las solicitudes se encolan y el tiempo de respuesta crece linealmente.
 
 ---
 
-## Comandos para correr el proyecto
+## Cómo levantar el proyecto
 
-### 1. Construir la imagen Docker
 ```bash
+# 1. Clonar el repositorio
+git clone https://github.com/oft24/sistema-inventario-aws.git
+
+# 2. Crear las tablas en RDS
+mysql -h ENDPOINT_RDS -u admin -p < schema.sql
+
+# 3. Construir la imagen
 docker build -t inventario-app .
-```
 
-### 2. Ejecutar el contenedor con variables de entorno
-```bash
-docker run -d \
-  -p 5000:5000 \
-  -e DB_HOST=<tu-endpoint-rds> \
-  -e DB_USER=<usuario> \
-  -e DB_PASSWORD=<contraseña> \
+# 4. Correr el contenedor
+docker run -d -p 5000:5000 \
+  -e DB_HOST=ENDPOINT_RDS \
+  -e DB_USER=admin \
+  -e DB_PASSWORD=PASSWORD \
   -e DB_NAME=inventario \
-  -e DB_PORT=3306 \
-  --name inventario \
   inventario-app
+
+# 5. Abrir en navegador
+http://IP_EC2:5000
 ```
-
-### 3. Aplicar el schema en RDS
-```bash
-mysql -h <tu-endpoint-rds> -u <usuario> -p < schema.sql
-```
-
-### 4. Acceder a la interfaz
-```
-http://<ip-ec2>:5000
-```
-
----
-
-## Evidencias requeridas
-
-| Archivo                        | Descripción                                              |
-|--------------------------------|----------------------------------------------------------|
-| `01_rds_tablas.png`            | Captura de las tablas creadas en RDS (MySQL Workbench)   |
-| `02_docker_build.png`          | Salida del comando `docker build`                        |
-| `03_contenedor_corriendo.png`  | Salida de `docker ps` con el contenedor activo           |
-| `04_interfaz_navegador.png`    | Captura de la interfaz HTML en el navegador              |
-| `05_registro_exitoso.png`      | Respuesta JSON al registrar un producto o movimiento     |
-| `06_consulta_datos.png`        | Respuesta JSON de `/stock` o `/productos`                |
-| `07_tarea_pesada.png`          | Evidencia del delay de 5 seg al registrar una salida     |
-
----
-
-## Decisiones técnicas
-
-- **Flask**: framework minimalista, ideal para APIs REST pequeñas sin overhead.
-- **mysql-connector-python**: driver oficial de MySQL, sin dependencias extra (no usa ORM para mantener el control total del SQL).
-- **Variables de entorno**: las credenciales nunca se hardcodean; se inyectan al contenedor en tiempo de ejecución.
-- **`finally` en cada ruta**: garantiza el cierre de conexión aunque ocurra un error.
-- **Consultas con `%s`**: previenen inyección SQL al separar datos de la instrucción SQL.
-- **Docker slim**: imagen base `python:3.11-slim` reduce el tamaño final del contenedor.

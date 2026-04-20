@@ -48,7 +48,7 @@ HTML_INDEX = """
   </style>
 </head>
 <body>
-  <h1>📦 Sistema de Gestión de Inventario</h1>
+  <h1>Sistema de Gestion de Inventario</h1>
 
   <h2>Registrar Producto</h2>
   <form action="/productos" method="post" enctype="application/x-www-form-urlencoded"
@@ -71,13 +71,13 @@ HTML_INDEX = """
     <input name="cantidad" type="number" placeholder="Cantidad" required>
     <input name="descripcion" placeholder="Descripción (opcional)">
     <button type="submit">Registrar Movimiento</button>
-    <p class="note">⚠️ Las salidas ejecutan una tarea pesada (~5 seg)</p>
+    <p class="note">Las salidas ejecutan una tarea pesada (~5 seg)</p>
   </form>
 
   <h2>Consultas</h2>
-  <a href="/productos">📋 Ver todos los productos (JSON)</a>
-  <a href="/stock">📊 Ver stock actual (JSON)</a>
-  <a href="/bajo-stock">⚠️ Productos con bajo stock (JSON)</a>
+  <a href="/productos">Ver todos los productos (JSON)</a>
+  <a href="/stock">Ver stock actual (JSON)</a>
+  <a href="/bajo-stock">Productos con bajo stock (JSON)</a>
 
   <script>
     async function submitForm(e, form, url) {
